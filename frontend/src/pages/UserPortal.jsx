@@ -208,17 +208,16 @@ function UserDashboard({ user, onLogout }) {
   }, [])
 
   const fetchKeys = async () => {
-    try {
-      const token = localStorage.getItem('userToken')
-      const res = await api.get('/api/auth/apikeys', {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      setApiKeys(res.data.data)
-    } catch (err) {
-      console.error(err)
-    }
+  try {
+    const token = localStorage.getItem('userToken')
+    const res = await api.get('/api/auth/apikeys', {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+    setApiKeys(res.data.data)
+  } catch (err) {
+    console.error('fetchKeys error:', err.response?.data)
   }
-
+ }
   const generateKey = async () => {
     if (!newKeyName) return alert('Please enter a key name')
     setLoading(true)
