@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Village API — Live Demo</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 600px;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 8px;
+    }
+
+    .header p {
+      color: #94a3b8;
+      font-size: 0.95rem;
+    }
+
+    .badge {
+      display: inline-block;
+      background: #3b82f6;
+      color: white;
+      font-size: 0.75rem;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+      font-weight: 500;
+    }
+
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 20px;
+      padding: 32px;
+      box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+      position: relative;
+    }
+
+    label {
+      display: block;
+      color: #94a3b8;
+      font-size: 0.85rem;
+      font-weight: 500;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    input, textarea, select {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 12px 16px;
+      color: #f8fafc;
+      font-size: 0.95rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      outline: none;
+    }
+
+    input:focus, textarea:focus {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
+    }
+
+    input[readonly] {
+      color: #64748b;
+      cursor: not-allowed;
+    }
+
+    .autocomplete-wrapper {
+      position: relative;
+    }
+
+    .autocomplete-dropdown {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: #1e293b;
+      border: 1px solid #3b82f6;
+      border-radius: 10px;
+      max-height: 240px;
+      overflow-y: auto;
+      z-index: 100;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+      display: none;
+    }
+
+    .autocomplete-dropdown.show { display: block; }
+
+    .dropdown-item {
+      padding: 12px 16px;
+      cursor: pointer;
+      border-bottom: 1px solid #334155;
+      transition: background 0.15s;
+    }
+
+    .dropdown-item:last-child { border-bottom: none; }
+
+    .dropdown-item:hover { background: #334155; }
+
+    .dropdown-item .village-name {
+      color: #f8fafc;
+      font-weight: 500;
+      font-size: 0.95rem;
+    }
+
+    .dropdown-item .village-address {
+      color: #64748b;
+      font-size: 0.8rem;
+      margin-top: 2px;
+    }
+
+    .loading-text {
+      padding: 16px;
+      color: #64748b;
+      text-align: center;
+      font-size: 0.9rem;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 100px;
+    }
+
+    .submit-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #3b82f6, #6366f1);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      margin-top: 8px;
+    }
+
+    .submit-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+    .submit-btn:active { transform: translateY(0); }
+
+    .success-banner {
+      display: none;
+      background: rgba(16,185,129,0.1);
+      border: 1px solid #10b981;
+      border-radius: 10px;
+      padding: 16px;
+      color: #10b981;
+      text-align: center;
+      margin-top: 16px;
+      font-weight: 500;
+    }
+
+    .api-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .api-badge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+      transition: background 0.3s;
+    }
+
+    .api-badge .dot.active { background: #10b981; }
+    .api-badge span { color: #64748b; font-size: 0.8rem; }
+
+    .powered-by {
+      text-align: center;
+      margin-top: 20px;
+      color: #475569;
+      font-size: 0.8rem;
+    }
+
+    .powered-by a { color: #3b82f6; text-decoration: none; }
+
+    @media (max-width: 480px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      .card { padding: 20px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div class="badge">🔴 Live Demo</div>
+    <h1>🏘️ Village API</h1>
+    <p>Real-time village autocomplete powered by 473,000+ Indian villages</p>
+  </div>
+
+  <div class="card">
+    <form id="contactForm">
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" id="fullName" placeholder="Rahul Sharma" required />
+        </div>
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" id="email" placeholder="rahul@company.com" required />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Phone Number</label>
+        <input type="tel" id="phone" placeholder="+91 98765 43210" />
+      </div>
+
+      <!-- Village Autocomplete -->
+      <div class="form-group">
+        <label>Village / Area Name</label>
+        <div class="autocomplete-wrapper">
+          <input 
+            type="text" 
+            id="villageInput" 
+            placeholder="Start typing your village name..." 
+            autocomplete="off"
+          />
+          <div class="autocomplete-dropdown" id="dropdown"></div>
+        </div>
+        <div class="api-badge">
+          <div class="dot" id="apiDot"></div>
+          <span id="apiStatus">Type 2+ characters to search villages via API</span>
+        </div>
+      </div>
+
+      <!-- Auto-filled fields -->
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Sub-District</label>
+          <input type="text" id="subDistrict" readonly placeholder="Auto-filled" />
+        </div>
+        <div class="form-group">
+          <label>District</label>
+          <input type="text" id="district" readonly placeholder="Auto-filled" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>State</label>
+          <input type="text" id="state" readonly placeholder="Auto-filled" />
+        </div>
+        <div class="form-group">
+          <label>Country</label>
+          <input type="text" id="country" value="India" readonly />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Message</label>
+        <textarea id="message" placeholder="How can we help you?"></textarea>
+      </div>
+
+      <button type="submit" class="submit-btn">Submit Form</button>
+
+      <div class="success-banner" id="successBanner">
+        ✅ Form submitted successfully! This demonstrates Village API integration.
+      </div>
+    </form>
+  </div>
+
+  <div class="powered-by">
+    Powered by <a href="#">Village API</a> — 473,349 villages across 29 Indian states
+  </div>
+</div>
+
+<script>
+  // ── Configuration ─────────────────────────────────────
+  const API_URL = 'https://village-api-six.vercel.app'
+  const API_KEY = 'ak_2317b9fd50f6c2096becbf5025bb07a3'
+
+  // ── Elements ──────────────────────────────────────────
+  const villageInput = document.getElementById('villageInput')
+  const dropdown = document.getElementById('dropdown')
+  const apiDot = document.getElementById('apiDot')
+  const apiStatus = document.getElementById('apiStatus')
+
+  let debounceTimer = null
+
+  // ── Autocomplete Logic ────────────────────────────────
+  villageInput.addEventListener('input', () => {
+    const query = villageInput.value.trim()
+
+    clearTimeout(debounceTimer)
+
+    if (query.length < 2) {
+      dropdown.classList.remove('show')
+      dropdown.innerHTML = ''
+      apiDot.classList.remove('active')
+      apiStatus.textContent = 'Type 2+ characters to search villages via API'
+      return
+    }
+
+    debounceTimer = setTimeout(() => searchVillages(query), 300)
+  })
+
+  async function searchVillages(query) {
+    apiDot.classList.add('active')
+    apiStatus.textContent = 'Searching...'
+    dropdown.innerHTML = '<div class="loading-text">🔍 Searching villages...</div>'
+    dropdown.classList.add('show')
+
+    try {
+      const res = await fetch(`${API_URL}/v1/autocomplete?q=${encodeURIComponent(query)}&limit=8`, {
+        headers: { 'X-API-Key': API_KEY }
+      })
+      const data = await res.json()
+
+      if (!data.success || data.data.length === 0) {
+        dropdown.innerHTML = '<div class="loading-text">No villages found</div>'
+        apiStatus.textContent = 'No results found'
+        return
+      }
+
+      apiStatus.textContent = `${data.count} villages found via API`
+      dropdown.innerHTML = data.data.map(v => `
+        <div class="dropdown-item" onclick="selectVillage(${v.value}, '${escapeStr(v.label)}', '${escapeStr(v.fullAddress)}')">
+          <div class="village-name">${v.label}</div>
+          <div class="village-address">${v.fullAddress}</div>
+        </div>
+      `).join('')
+
+    } catch (err) {
+      dropdown.innerHTML = '<div class="loading-text">⚠️ API error — check your key</div>'
+      apiStatus.textContent = 'API connection error'
+      apiDot.classList.remove('active')
+    }
+  }
+
+  function selectVillage(id, name, fullAddress) {
+    // Parse fullAddress: Village, SubDistrict, District, State, Country
+    const parts = fullAddress.split(', ')
+    
+    villageInput.value = name
+    document.getElementById('subDistrict').value = parts[1] || ''
+    document.getElementById('district').value = parts[2] || ''
+    document.getElementById('state').value = parts[3] || ''
+    document.getElementById('country').value = parts[4] || 'India'
+
+    dropdown.classList.remove('show')
+    apiStatus.textContent = `✅ Selected: ${fullAddress}`
+  }
+
+  function escapeStr(str) {
+    return str.replace(/'/g, "\\'").replace(/"/g, '\\"')
+  }
+
+  // Close dropdown on outside click
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.autocomplete-wrapper')) {
+      dropdown.classList.remove('show')
+    }
+  })
+
+  // ── Form Submission ───────────────────────────────────
+  document.getElementById('contactForm').addEventListener('submit', (e) => {
+    e.preventDefault()
+    const banner = document.getElementById('successBanner')
+    banner.style.display = 'block'
+    setTimeout(() => banner.style.display = 'none', 4000)
+  })
+</script>
+
+</body>
+</html>
