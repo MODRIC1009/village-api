@@ -15,17 +15,29 @@ router.post('/admin/login', async (req, res) => {
     const { email, password } = req.body
 
     const adminEmail = process.env.ADMIN_EMAIL || 'admin@villageapi.com'
-    const adminPassword = process.env.ADMIN_PASSWORD || 'admin123'
+    const adminPassword = process.env.ADMIN_PASSWORD || 'Admin@123'
 
-    if (email !== adminEmail || password !== adminPassword) {
-      return res.status(401).json({ success: false, error: 'Invalid credentials' })
+    console.log('Login attempt:', email)
+    console.log('Expected:', adminEmail)
+    console.log('Password match:', password === adminPassword)
+
+    if (email.trim() !== adminEmail.trim() || password !== adminPassword) {
+      return res.status(401).json({ 
+        success: false, 
+        error: 'Invalid credentials',
+        debug: {
+          emailMatch: email === adminEmail,
+          receivedEmail: email,
+          expectedEmail: adminEmail
+        }
+      })
     }
 
     const token = jwt.sign(
-  { id: user.id, email: user.email, role: 'user', plan: user.planType },
-  JWT_SECRET,
-  { expiresIn: '24h' }
-)
+      { email, role: 'admin' },
+      JWT_SECRET,
+      { expiresIn: '24h' }
+    )
 
     res.json({ 
       success: true, 
