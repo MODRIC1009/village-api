@@ -317,8 +317,4 @@ Internship Capstone Project — 2026
 
 <div align="center">
 
-Built with ❤️ using Node.js, React, PostgreSQL, and Vercel
-
-⭐ Star this repo if you found it useful!
-
 </div>
