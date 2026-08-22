@@ -9,7 +9,7 @@
 [![States](https://img.shields.io/badge/states-29-orange?style=for-the-badge)](https://village-api-six.vercel.app)
 [![License](https://img.shields.io/badge/license-MIT-purple?style=for-the-badge)](LICENSE)
 
-[🔧 Live API](https://village-api-six.vercel.app) • [📊 Admin Dashboard](https://village-api-6eck.vercel.app) • [🎯 Live Demo](https://village-api-m4kl.vercel.app)
+[🔧 Live API](https://village-api-six.vercel.app) • [📊 Admin Dashboard](https://village-api-6eck.vercel.app) • [🏢 B2B Portal](https://village-api-6eck.vercel.app/portal) • [🎯 Live Demo](https://village-api-m4kl.vercel.app)
 
 </div>
 
@@ -29,6 +29,7 @@ Businesses building Indian e-commerce platforms, logistics apps, KYC systems, or
 |-------------|-----|-------------|
 | 🔧 **Backend API** | [village-api-six.vercel.app](https://village-api-six.vercel.app) | REST API — all endpoints live |
 | 📊 **Admin Dashboard** | [village-api-6eck.vercel.app](https://village-api-6eck.vercel.app) | React dashboard for platform admins |
+| 🏢 **B2B Registration Portal** | [village-api-6eck.vercel.app/portal](https://village-api-6eck.vercel.app/portal) | Self-service portal for B2B clients |
 | 🎯 **Demo Contact Form** | [village-api-m4kl.vercel.app](https://village-api-m4kl.vercel.app) | Live autocomplete demo for B2B clients |
 
 ### 🔑 Test Credentials
