@@ -275,9 +275,9 @@ function DataBrowser() {
     setTotal(0)
     setPage(1)
     if (selectedState) {
-      api.get(`/v1/states/${selectedState}/districts`).then(res => 
-        setDistricts(res.data.data)
-      ).catch(() => setDistricts([]))
+      api.get(`/api/admin/states/${selectedState}/districts`).then(res => 
+  setDistricts(res.data.data)
+).catch(() => setDistricts([]))
     } else {
       setDistricts([])
     }

@@ -198,3 +198,16 @@ router.get('/states', async (req, res) => {
 })
 
 module.exports = router
+
+// Get districts by state for admin
+router.get('/states/:id/districts', async (req, res) => {
+  try {
+    const districts = await prisma.district.findMany({
+      where: { stateId: parseInt(req.params.id) },
+      orderBy: { name: 'asc' }
+    })
+    res.json({ success: true, count: districts.length, data: districts })
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message })
+  }
+})
