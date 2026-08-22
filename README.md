@@ -78,6 +78,7 @@ Designed following **Third Normal Form (3NF)** with proper foreign key relations
 
 Country → State → District → SubDistrict → Village
 
+
 | Table | Purpose | Records |
 |-------|---------|---------|
 | Country | Root of hierarchy | 1 (India) |
@@ -131,7 +132,9 @@ All public endpoints require `X-API-Key` header. Auth/admin routes use JWT Beare
 | `PATCH` | `/api/admin/users/:id/approve` | Approve a user |
 | `PATCH` | `/api/admin/users/:id/suspend` | Suspend a user |
 | `PATCH` | `/api/admin/users/:id/plan` | Update subscription plan |
-| `GET` | `/api/admin/villages` | Browse village data |
+| `GET` | `/api/admin/villages` | Browse village data with filters |
+| `GET` | `/api/admin/states` | List states for admin |
+| `GET` | `/api/admin/states/:id/districts` | Get districts by state for admin |
 
 ### Standard Response Format
 
@@ -181,7 +184,7 @@ All public endpoints require `X-API-Key` header. Auth/admin routes use JWT Beare
 - **🗄️ Normalized Database** — 3NF schema with proper foreign keys and indexing for fast hierarchical queries across 473K records
 - **📥 Bulk Data Pipeline** — Python script using pandas that reads 30 Excel files and imports 473,349 village records via SQL batch inserts
 - **🔐 Dual Auth System** — JWT tokens for dashboard sessions + API Key/Secret pairs for programmatic B2B access (same pattern as Stripe/Twilio)
-- **📊 Admin Dashboard** — Real-time analytics, user management with approve/suspend, village data browser with search and filters
+- **📊 Admin Dashboard** — Real-time analytics, user management with approve/suspend, and village data browser with state/district/name filters and pagination
 - **🏢 B2B Self-Service Portal** — Clients register, get approved, generate up to 5 API keys, and manage their own keys independently
 - **⚡ Rate Limiting** — Plan-based limits enforced per API key with proper 429 responses and reset headers
 - **🎯 Live Demo App** — Standalone contact form showing real-time village autocomplete with auto-fill of full address hierarchy
@@ -193,29 +196,32 @@ All public endpoints require `X-API-Key` header. Auth/admin routes use JWT Beare
 
 village-api/
 ├── api/
-│   ├── index.js              # Express server + public API routes
-│   ├── routes/
-│   │   ├── auth.js           # Login, register, API key management
-│   │   └── admin.js          # Admin-only routes (stats, user mgmt)
-│   └── middleware/
-│       ├── auth.js           # JWT + API key verification
-│       └── rateLimit.js      # Plan-based rate limiting
-├── frontend/                 # React admin dashboard + B2B portal
-│   └── src/
-│       ├── pages/
-│       │   ├── Login.jsx     # Admin login page
-│       │   ├── Dashboard.jsx # Admin dashboard with charts
-│       │   └── UserPortal.jsx# B2B registration + API key UI
-│       └── utils/
-│           └── api.js        # Axios with JWT interceptors
+│ ├── index.js # Express server + public API routes
+│ ├── routes/
+│ │ ├── auth.js # Login, register, API key management
+│ │ └── admin.js # Admin-only routes (stats, user mgmt)
+│ └── middleware/
+│ ├── auth.js # JWT + API key verification
+│ └── rateLimit.js # Plan-based rate limiting
+├── frontend/ # React admin dashboard + B2B portal
+│ ├── vercel.json # Frontend routing config for Vercel
+│ ├── .env.example # Environment variable template
+│ └── src/
+│ ├── pages/
+│ │ ├── Login.jsx # Admin login page
+│ │ ├── Dashboard.jsx # Admin dashboard with charts
+│ │ └── UserPortal.jsx# B2B registration + API key UI
+│ └── utils/
+│ └── api.js # Axios with JWT interceptors
 ├── demo/
-│   └── index.html            # Standalone demo contact form
+│ └── index.html # Standalone demo contact form
 ├── prisma/
-│   └── schema.prisma         # Full database schema (8 tables)
+│ └── schema.prisma # Full database schema (8 tables)
 ├── scripts/
-│   └── import_data.py        # Python data import pipeline
-├── vercel.json               # Vercel deployment configuration
+│ └── import_data.py # Python data import pipeline
+├── vercel.json # Backend Vercel deployment config
 └── package.json
+
 
 ---
 
@@ -275,6 +281,7 @@ npm install
 # Create frontend/.env with: VITE_API_URL=http://localhost:3000
 npm run dev
 # Dashboard at http://localhost:5173
+# B2B Portal at http://localhost:5173/portal
 ```
 
 **8. Open the demo**
@@ -288,7 +295,7 @@ npm run dev
 
 - Passwords hashed with **bcryptjs** (never stored plaintext)
 - API secrets shown only once at creation — stored as bcrypt hash
-- JWT tokens expire after 24 hours
+- JWT tokens expire after **7 days**
 - Role-based access control (public / B2B user / admin)
 - Rate limiting enforced per API key
 - CORS configured for production domains
@@ -310,12 +317,10 @@ npm run dev
 
 ## 👨‍💻 Author
 
-**Nihal**  
-B.Tech Information Technology — NSUT Delhi (Graduating 2028)  
-Internship Capstone Project — 2026
-
----
+**Nihal Antony Lopez**
 
 <div align="center">
+
+[🔧 Live API](https://village-api-six.vercel.app) • [📊 Admin Dashboard](https://village-api-6eck.vercel.app) • [🏢 B2B Portal](https://village-api-6eck.vercel.app/portal) • [🎯 Live Demo](https://village-api-m4kl.vercel.app)
 
 </div>
