@@ -133,30 +133,52 @@ router.patch('/users/:id/plan', async (req, res) => {
 // ── Village Browser ───────────────────────────────────
 router.get('/villages', async (req, res) => {
   try {
-    const { stateId, districtId, subDistrictId, q, page = 1, limit = 100 } = req.query
+    const { stateId, districtId, q, page = 1, limit = 100 } = req.query
+    
     const where = {}
-    if (subDistrictId) where.subDistrictId = parseInt(subDistrictId)
-    if (q) where.name = { contains: q, mode: 'insensitive' }
 
-    const villages = await prisma.village.findMany({
-      where,
-      include: {
-        subDistrict: {
-          include: {
-            district: {
-              include: { state: true }
+    // Filter by village name (partial match)
+    if (q) {
+      where.name = { contains: q, mode: 'insensitive' }
+    }
+
+    // Filter by state — go through subDistrict → district → state
+    if (stateId || districtId) {
+      where.subDistrict = {
+        district: {}
+      }
+      if (districtId) {
+        where.subDistrict.districtId = parseInt(districtId)
+      } else if (stateId) {
+        where.subDistrict.district.stateId = parseInt(stateId)
+      }
+    }
+
+    const [villages, total] = await Promise.all([
+      prisma.village.findMany({
+        where,
+        include: {
+          subDistrict: {
+            include: {
+              district: {
+                include: { state: true }
+              }
             }
           }
-        }
-      },
-      skip: (parseInt(page) - 1) * parseInt(limit),
-      take: parseInt(limit),
-      orderBy: { name: 'asc' }
+        },
+        skip: (parseInt(page) - 1) * parseInt(limit),
+        take: parseInt(limit),
+        orderBy: { name: 'asc' }
+      }),
+      prisma.village.count({ where })
+    ])
+
+    res.json({ 
+      success: true, 
+      count: total, 
+      page: parseInt(page),
+      data: villages 
     })
-
-    const total = await prisma.village.count({ where })
-
-    res.json({ success: true, count: total, page: parseInt(page), data: villages })
   } catch (err) {
     res.status(500).json({ success: false, error: err.message })
   }

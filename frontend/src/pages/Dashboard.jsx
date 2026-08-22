@@ -254,23 +254,55 @@ export default function Dashboard() {
 
 function DataBrowser() {
   const [states, setStates] = useState([])
+  const [districts, setDistricts] = useState([])
   const [villages, setVillages] = useState([])
   const [selectedState, setSelectedState] = useState('')
+  const [selectedDistrict, setSelectedDistrict] = useState('')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(false)
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const LIMIT = 100
 
   useEffect(() => {
     api.get('/api/admin/states').then(res => setStates(res.data.data))
   }, [])
 
-  const searchVillages = async () => {
+  // When state changes, load districts and reset
+  useEffect(() => {
+    setSelectedDistrict('')
+    setVillages([])
+    setTotal(0)
+    setPage(1)
+    if (selectedState) {
+      api.get(`/v1/states/${selectedState}/districts`).then(res => 
+        setDistricts(res.data.data)
+      ).catch(() => setDistricts([]))
+    } else {
+      setDistricts([])
+    }
+  }, [selectedState])
+
+  const searchVillages = async (currentPage = 1) => {
+    // Must have at least state or search query
+    if (!selectedState && !search) {
+      alert('Please select a state or enter a village name')
+      return
+    }
+
     setLoading(true)
     try {
       const params = new URLSearchParams()
       if (search) params.append('q', search)
       if (selectedState) params.append('stateId', selectedState)
-      const res = await api.get(`/api/admin/villages?${params}&limit=100`)
+      if (selectedDistrict) params.append('districtId', selectedDistrict)
+      params.append('limit', LIMIT)
+      params.append('page', currentPage)
+
+      const res = await api.get(`/api/admin/villages?${params}`)
       setVillages(res.data.data)
+      setTotal(res.data.count)
+      setPage(currentPage)
     } catch (err) {
       console.error(err)
     } finally {
@@ -278,55 +310,98 @@ function DataBrowser() {
     }
   }
 
+  const totalPages = Math.ceil(total / LIMIT)
+
   return (
     <div className="space-y-4">
       <div className="bg-slate-800 rounded-xl p-6 border border-slate-700">
         <h3 className="text-white font-semibold mb-4">Village Data Browser</h3>
-        <div className="flex gap-4">
+
+        {/* Filters Row 1 — State and District */}
+        <div className="flex gap-4 mb-3">
           <select
             value={selectedState}
             onChange={e => setSelectedState(e.target.value)}
             className="bg-slate-700 border border-slate-600 text-white rounded-lg px-4 py-2 flex-1"
           >
-            <option value="">All States</option>
+            <option value="">Select State</option>
             {states.map(s => (
               <option key={s.id} value={s.id}>{s.name}</option>
             ))}
           </select>
+
+          <select
+            value={selectedDistrict}
+            onChange={e => setSelectedDistrict(e.target.value)}
+            disabled={!selectedState}
+            className="bg-slate-700 border border-slate-600 text-white rounded-lg px-4 py-2 flex-1 disabled:opacity-50"
+          >
+            <option value="">All Districts</option>
+            {districts.map(d => (
+              <option key={d.id} value={d.id}>{d.name}</option>
+            ))}
+          </select>
+        </div>
+
+        {/* Filters Row 2 — Village name search and button */}
+        <div className="flex gap-4">
           <input
             type="text"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Search village name..."
+            onKeyDown={e => e.key === 'Enter' && searchVillages(1)}
+            placeholder="Search village name (optional)..."
             className="bg-slate-700 border border-slate-600 text-white rounded-lg px-4 py-2 flex-1"
           />
           <button
-            onClick={searchVillages}
-            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg transition-colors"
+            onClick={() => searchVillages(1)}
+            disabled={loading}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg transition-colors disabled:opacity-50"
           >
-            Search
+            {loading ? 'Searching...' : 'Search'}
+          </button>
+          <button
+            onClick={() => {
+              setSelectedState('')
+              setSelectedDistrict('')
+              setSearch('')
+              setVillages([])
+              setTotal(0)
+              setPage(1)
+            }}
+            className="bg-slate-600 hover:bg-slate-500 text-white px-4 py-2 rounded-lg transition-colors"
+          >
+            Reset
           </button>
         </div>
+
+        {/* Results count */}
+        {total > 0 && (
+          <div className="mt-3 text-slate-400 text-sm">
+            Showing {((page - 1) * LIMIT) + 1}–{Math.min(page * LIMIT, total)} of {total.toLocaleString()} villages
+          </div>
+        )}
       </div>
 
+      {/* Results Table */}
       {villages.length > 0 && (
         <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
-          <div className="p-4 border-b border-slate-700">
-            <span className="text-slate-400 text-sm">Showing {villages.length} villages</span>
-          </div>
-          <div className="overflow-x-auto">
+
+          {/* Scrollable table */}
+          <div className="overflow-y-auto" style={{ maxHeight: '500px' }}>
             <table className="w-full">
-              <thead>
-                <tr className="border-b border-slate-700">
-                  {['Village', 'Sub-District', 'District', 'State', 'Code'].map(h => (
-                    <th key={h} className="text-left text-slate-400 text-sm px-6 py-3">{h}</th>
+              <thead className="sticky top-0 bg-slate-700 z-10">
+                <tr>
+                  {['#', 'Village', 'Sub-District', 'District', 'State', 'Code'].map(h => (
+                    <th key={h} className="text-left text-slate-300 text-sm font-medium px-6 py-3">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {villages.map(v => (
+                {villages.map((v, i) => (
                   <tr key={v.id} className="border-b border-slate-700/50 hover:bg-slate-700/30">
-                    <td className="px-6 py-3 text-white">{v.name}</td>
+                    <td className="px-6 py-3 text-slate-500 text-xs">{((page - 1) * LIMIT) + i + 1}</td>
+                    <td className="px-6 py-3 text-white font-medium">{v.name}</td>
                     <td className="px-6 py-3 text-slate-300">{v.subDistrict?.name}</td>
                     <td className="px-6 py-3 text-slate-300">{v.subDistrict?.district?.name}</td>
                     <td className="px-6 py-3 text-slate-300">{v.subDistrict?.district?.state?.name}</td>
@@ -336,6 +411,64 @@ function DataBrowser() {
               </tbody>
             </table>
           </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="p-4 border-t border-slate-700 flex items-center justify-between">
+              <button
+                onClick={() => searchVillages(page - 1)}
+                disabled={page === 1 || loading}
+                className="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm disabled:opacity-50 transition-colors"
+              >
+                ← Previous
+              </button>
+
+              <div className="flex items-center gap-2">
+                {/* Show page numbers */}
+                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                  let pageNum
+                  if (totalPages <= 5) {
+                    pageNum = i + 1
+                  } else if (page <= 3) {
+                    pageNum = i + 1
+                  } else if (page >= totalPages - 2) {
+                    pageNum = totalPages - 4 + i
+                  } else {
+                    pageNum = page - 2 + i
+                  }
+                  return (
+                    <button
+                      key={pageNum}
+                      onClick={() => searchVillages(pageNum)}
+                      className={`w-8 h-8 rounded text-sm transition-colors ${
+                        pageNum === page
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                      }`}
+                    >
+                      {pageNum}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <button
+                onClick={() => searchVillages(page + 1)}
+                disabled={page === totalPages || loading}
+                className="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm disabled:opacity-50 transition-colors"
+              >
+                Next →
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Empty state */}
+      {!loading && villages.length === 0 && (
+        <div className="bg-slate-800 rounded-xl border border-slate-700 p-12 text-center">
+          <div className="text-4xl mb-4">🔍</div>
+          <div className="text-slate-400">Select a state or enter a village name to search</div>
         </div>
       )}
     </div>
