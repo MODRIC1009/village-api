@@ -1,0 +1,48 @@
+openapi: 3.0.3
+info:
+  title: Village API
+  version: 1.0.0
+  description: Village-level geographic data for India.
+servers:
+  - url: https://village-api-six.vercel.app
+components:
+  securitySchemes:
+    ApiKey: { type: apiKey, in: header, name: X-API-Key }
+    ApiSecret: { type: apiKey, in: header, name: X-API-Secret }
+  schemas:
+    Error:
+      type: object
+      properties:
+        success: { type: boolean, example: false }
+        error: { type: object }
+        requestId: { type: string }
+security:
+  - ApiKey: []
+    ApiSecret: []
+paths:
+  /v1/states:
+    get:
+      summary: List available states and union territories
+      responses: { '200': { description: State list }, '401': { description: Invalid API credentials } }
+  /v1/states/{id}/districts:
+    get:
+      summary: List districts in a state
+      parameters: [{ in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }]
+      responses: { '200': { description: District list } }
+  /v1/districts/{id}/subdistricts:
+    get:
+      summary: List sub-districts in a district
+      parameters: [{ in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }]
+      responses: { '200': { description: Sub-district list } }
+  /v1/search:
+    get:
+      summary: Search villages by name
+      parameters:
+        - { in: query, name: q, required: true, schema: { type: string, minLength: 2, maxLength: 100 } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses: { '200': { description: Matching villages }, '400': { description: Invalid query } }
+  /v1/autocomplete:
+    get:
+      summary: Return village name suggestions
+      parameters: [{ in: query, name: q, required: true, schema: { type: string, minLength: 2, maxLength: 100 } }]
+      responses: { '200': { description: Suggestions } }

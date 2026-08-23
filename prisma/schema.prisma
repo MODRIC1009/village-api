@@ -4,7 +4,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = "postgresql://neondb_owner:npg_9YkJIxapC1Hb@ep-rough-heart-aqz3f6re-pooler.c-8.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+  url      = env("DATABASE_URL")
 }
 
 model Country {
@@ -34,6 +34,8 @@ model District {
   createdAt    DateTime      @default(now())
   state        State         @relation(fields: [stateId], references: [id])
   subDistricts SubDistrict[]
+
+  @@index([stateId])
 }
 
 model SubDistrict {
@@ -44,6 +46,8 @@ model SubDistrict {
   createdAt  DateTime  @default(now())
   district   District  @relation(fields: [districtId], references: [id])
   villages   Village[]
+
+  @@index([districtId])
 }
 
 model Village {
@@ -53,6 +57,9 @@ model Village {
   subDistrictId Int
   createdAt     DateTime    @default(now())
   subDistrict   SubDistrict @relation(fields: [subDistrictId], references: [id])
+
+  @@index([subDistrictId])
+  @@index([name])
 }
 
 model User {
@@ -76,8 +83,12 @@ model ApiKey {
   userId     Int
   status     String   @default("Active")
   createdAt  DateTime @default(now())
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
   user       User     @relation(fields: [userId], references: [id])
   apiLogs    ApiLog[]
+
+  @@index([userId, status])
 }
 
 model UserStateAccess {
@@ -87,6 +98,9 @@ model UserStateAccess {
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id])
   state     State    @relation(fields: [stateId], references: [id])
+
+  @@unique([userId, stateId])
+  @@index([stateId])
 }
 
 model ApiLog {
@@ -99,4 +113,7 @@ model ApiLog {
   createdAt    DateTime @default(now())
   user         User?    @relation(fields: [userId], references: [id])
   apiKey       ApiKey?  @relation(fields: [apiKeyId], references: [id])
+
+  @@index([apiKeyId, createdAt])
+  @@index([userId, createdAt])
 }

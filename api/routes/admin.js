@@ -1,15 +1,14 @@
 const express = require('express')
-const { PrismaClient } = require('@prisma/client')
 const { verifyJWT, verifyAdmin } = require('../middleware/auth')
+const prisma = require('../lib/prisma')
+const { pageParameters, positiveInteger, requiredString } = require('../lib/validation')
 
 const router = express.Router()
-const prisma = new PrismaClient()
-
 // All admin routes require JWT + admin role
 router.use(verifyJWT, verifyAdmin)
 
 // ── Dashboard Stats ───────────────────────────────────
-router.get('/stats', async (req, res) => {
+router.get('/stats', async (req, res, next) => {
   try {
     const [villages, states, districts, subdistricts, users, apiKeys] = 
       await Promise.all([
@@ -45,14 +44,17 @@ router.get('/stats', async (req, res) => {
       }
     })
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message })
+    next(err)
   }
 })
 
 // ── Get All Users ─────────────────────────────────────
-router.get('/users', async (req, res) => {
+router.get('/users', async (req, res, next) => {
   try {
-    const { status, plan, page = 1, limit = 20 } = req.query
+    const { status, plan } = req.query
+    const pagination = pageParameters(req.query)
+    if (!pagination) return res.status(400).json({ success: false, error: { code: 'INVALID_PAGINATION', message: 'Use positive page and limit values; maximum limit is 100' }, requestId: req.requestId })
+    const { page, limit } = pagination
     const where = {}
     if (status) where.status = status
     if (plan) where.planType = plan
@@ -68,8 +70,8 @@ router.get('/users', async (req, res) => {
         createdAt: true,
         _count: { select: { apiKeys: true } }
       },
-      skip: (parseInt(page) - 1) * parseInt(limit),
-      take: parseInt(limit),
+      skip: (page - 1) * limit,
+      take: limit,
       orderBy: { createdAt: 'desc' }
     })
 
@@ -78,62 +80,69 @@ router.get('/users', async (req, res) => {
     res.json({ 
       success: true, 
       count: total,
-      page: parseInt(page),
+      page,
       data: users 
     })
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message })
+    next(err)
   }
 })
 
 // ── Approve User ──────────────────────────────────────
-router.patch('/users/:id/approve', async (req, res) => {
+router.patch('/users/:id/approve', async (req, res, next) => {
   try {
+    const id = positiveInteger(req.params.id, null)
+    if (!id) return res.status(400).json({ success: false, error: { code: 'INVALID_INPUT', message: 'Invalid user id' }, requestId: req.requestId })
     const user = await prisma.user.update({
-      where: { id: parseInt(req.params.id) },
-      data: { status: 'ACTIVE' }
+      where: { id }, data: { status: 'ACTIVE' }, select: { id: true, email: true, businessName: true, status: true }
     })
     res.json({ success: true, message: `${user.businessName} approved!`, data: user })
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message })
+    next(err)
   }
 })
 
 // ── Suspend User ──────────────────────────────────────
-router.patch('/users/:id/suspend', async (req, res) => {
+router.patch('/users/:id/suspend', async (req, res, next) => {
   try {
+    const id = positiveInteger(req.params.id, null)
+    if (!id) return res.status(400).json({ success: false, error: { code: 'INVALID_INPUT', message: 'Invalid user id' }, requestId: req.requestId })
     const user = await prisma.user.update({
-      where: { id: parseInt(req.params.id) },
-      data: { status: 'SUSPENDED' }
+      where: { id }, data: { status: 'SUSPENDED' }, select: { id: true, email: true, businessName: true, status: true }
     })
     res.json({ success: true, message: `${user.businessName} suspended`, data: user })
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message })
+    next(err)
   }
 })
 
 // ── Update User Plan ──────────────────────────────────
-router.patch('/users/:id/plan', async (req, res) => {
+router.patch('/users/:id/plan', async (req, res, next) => {
   try {
     const { planType } = req.body
+    const id = positiveInteger(req.params.id, null)
+    if (!id) return res.status(400).json({ success: false, error: { code: 'INVALID_INPUT', message: 'Invalid user id' }, requestId: req.requestId })
     const validPlans = ['Free', 'Premium', 'Pro', 'Unlimited']
     if (!validPlans.includes(planType)) {
-      return res.status(400).json({ success: false, error: 'Invalid plan type' })
+      return res.status(400).json({ success: false, error: { code: 'INVALID_INPUT', message: 'Invalid plan type' }, requestId: req.requestId })
     }
     const user = await prisma.user.update({
-      where: { id: parseInt(req.params.id) },
-      data: { planType }
+      where: { id }, data: { planType }, select: { id: true, email: true, businessName: true, planType: true, status: true }
     })
     res.json({ success: true, message: `Plan updated to ${planType}`, data: user })
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message })
+    next(err)
   }
 })
 
 // ── Village Browser ───────────────────────────────────
-router.get('/villages', async (req, res) => {
+router.get('/villages', async (req, res, next) => {
   try {
-    const { stateId, districtId, q, page = 1, limit = 100 } = req.query
+    const { stateId, districtId } = req.query
+    const q = req.query.q ? requiredString(req.query.q, { min: 1, max: 100 }) : null
+    const pagination = pageParameters(req.query, { defaultLimit: 100 })
+    if (!pagination || (req.query.q && !q)) return res.status(400).json({ success: false, error: { code: 'INVALID_INPUT', message: 'Invalid search or pagination parameters' }, requestId: req.requestId })
+    const { page, limit } = pagination
     
     const where = {}
 
@@ -148,9 +157,13 @@ router.get('/villages', async (req, res) => {
         district: {}
       }
       if (districtId) {
-        where.subDistrict.districtId = parseInt(districtId)
+        const id = positiveInteger(districtId, null)
+        if (!id) return res.status(400).json({ success: false, error: { code: 'INVALID_INPUT', message: 'Invalid district id' }, requestId: req.requestId })
+        where.subDistrict.districtId = id
       } else if (stateId) {
-        where.subDistrict.district.stateId = parseInt(stateId)
+        const id = positiveInteger(stateId, null)
+        if (!id) return res.status(400).json({ success: false, error: { code: 'INVALID_INPUT', message: 'Invalid state id' }, requestId: req.requestId })
+        where.subDistrict.district.stateId = id
       }
     }
 
@@ -166,8 +179,8 @@ router.get('/villages', async (req, res) => {
             }
           }
         },
-        skip: (parseInt(page) - 1) * parseInt(limit),
-        take: parseInt(limit),
+        skip: (page - 1) * limit,
+        take: limit,
         orderBy: { name: 'asc' }
       }),
       prisma.village.count({ where })
@@ -176,16 +189,16 @@ router.get('/villages', async (req, res) => {
     res.json({ 
       success: true, 
       count: total, 
-      page: parseInt(page),
+      page,
       data: villages 
     })
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message })
+    next(err)
   }
 })
 
 // ── States list for admin ─────────────────────────────
-router.get('/states', async (req, res) => {
+router.get('/states', async (req, res, next) => {
   try {
     const states = await prisma.state.findMany({
       include: { _count: { select: { districts: true } } },
@@ -193,21 +206,23 @@ router.get('/states', async (req, res) => {
     })
     res.json({ success: true, data: states })
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message })
+    next(err)
   }
 })
 
 module.exports = router
 
 // Get districts by state for admin
-router.get('/states/:id/districts', async (req, res) => {
+router.get('/states/:id/districts', async (req, res, next) => {
   try {
+    const stateId = positiveInteger(req.params.id, null)
+    if (!stateId) return res.status(400).json({ success: false, error: { code: 'INVALID_INPUT', message: 'Invalid state id' }, requestId: req.requestId })
     const districts = await prisma.district.findMany({
-      where: { stateId: parseInt(req.params.id) },
+      where: { stateId },
       orderBy: { name: 'asc' }
     })
     res.json({ success: true, count: districts.length, data: districts })
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message })
+    next(err)
   }
 })

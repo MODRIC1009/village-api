@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
 import api from '../utils/api'
 
 export default function UserPortal() {
@@ -194,7 +193,6 @@ function UserDashboard({ user, onLogout }) {
   const [newKeyName, setNewKeyName] = useState('')
   const [newSecret, setNewSecret] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [activeTab, setActiveTab] = useState('keys')
 
   const PLAN_LIMITS = {
     Free: '5,000',
@@ -207,7 +205,7 @@ function UserDashboard({ user, onLogout }) {
     fetchKeys()
   }, [])
 
-  const fetchKeys = async () => {
+  async function fetchKeys() {
   try {
     const token = localStorage.getItem('userToken')
     const res = await api.get('/api/auth/apikeys', {
@@ -231,7 +229,7 @@ function UserDashboard({ user, onLogout }) {
       setNewKeyName('')
       fetchKeys()
     } catch (err) {
-      alert(err.response?.data?.error || 'Error generating key')
+      alert(err.response?.data?.error?.message || err.response?.data?.error || 'Error generating key')
     } finally {
       setLoading(false)
     }
@@ -245,7 +243,7 @@ function UserDashboard({ user, onLogout }) {
         headers: { Authorization: `Bearer ${token}` }
       })
       fetchKeys()
-    } catch (err) {
+    } catch {
       alert('Error revoking key')
     }
   }

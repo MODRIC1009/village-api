@@ -2,7 +2,7 @@
 
 <div align="center">
 
-**A production-grade B2B SaaS API platform providing structured access to India's complete village-level geographical data**
+**A B2B SaaS API platform providing structured access to a large village-level geographical dataset for India**
 
 [![Status](https://img.shields.io/badge/status-live-brightgreen?style=for-the-badge)](https://village-api-six.vercel.app)
 [![Villages](https://img.shields.io/badge/villages-473%2C349-blue?style=for-the-badge)](https://village-api-six.vercel.app)
@@ -66,7 +66,7 @@ Businesses building Indian e-commerce platforms, logistics apps, KYC systems, or
 | Total Villages | **473,349** | From 29 states/UTs |
 | Total Districts | **474** | All major districts |
 | Total Sub-Districts | **5,070** | Block/Taluka level |
-| States Covered | **29 of 36** | MP file was corrupted — skipped |
+| States/UTs Covered | **29 of 36** | Coverage is not yet complete; one source file was corrupted |
 | Data Source | **MDDS Dataset** | Ministry of Drinking Water & Sanitation |
 | Import Method | Python → SQL → psql | Batch inserts with ON CONFLICT DO NOTHING |
 
@@ -94,7 +94,9 @@ Country → State → District → SubDistrict → Village
 
 ## 🔌 API Endpoints
 
-All public endpoints require `X-API-Key` header. Auth/admin routes use JWT Bearer tokens.
+The machine-readable API contract is available at [`docs/openapi.yaml`](docs/openapi.yaml). Import it into Postman, Insomnia, or Swagger UI to explore the API.
+
+All public endpoints require both `X-API-Key` and `X-API-Secret` headers. Auth/admin routes use JWT Bearer tokens.
 
 ### Public Endpoints (API Key Required)
 
@@ -185,6 +187,7 @@ All public endpoints require `X-API-Key` header. Auth/admin routes use JWT Beare
 - **📥 Bulk Data Pipeline** — Python script using pandas that reads 30 Excel files and imports 473,349 village records via SQL batch inserts
 - **🔐 Dual Auth System** — JWT tokens for dashboard sessions + API Key/Secret pairs for programmatic B2B access (same pattern as Stripe/Twilio)
 - **📊 Admin Dashboard** — Real-time analytics, user management with approve/suspend, and village data browser with state/district/name filters and pagination
+- **📈 Usage Analytics** — Per-key request logging and a customer usage-summary endpoint
 - **🏢 B2B Self-Service Portal** — Clients register, get approved, generate up to 5 API keys, and manage their own keys independently
 - **⚡ Rate Limiting** — Plan-based limits enforced per API key with proper 429 responses and reset headers
 - **🎯 Live Demo App** — Standalone contact form showing real-time village autocomplete with auto-fill of full address hierarchy
@@ -257,9 +260,9 @@ ADMIN_EMAIL=admin@villageapi.com
 ADMIN_PASSWORD=your_admin_password
 ```
 
-**4. Push database schema**
+**4. Apply database schema and migrations**
 ```bash
-npx prisma db push
+npx prisma migrate deploy
 ```
 
 **5. Import village data (optional — takes ~5 min)**
@@ -298,8 +301,9 @@ npm run dev
 - JWT tokens expire after **7 days**
 - Role-based access control (public / B2B user / admin)
 - Rate limiting enforced per API key
-- CORS configured for production domains
-- Security headers on all responses
+- Allowlisted CORS origins and security headers on all responses
+- API key + secret verification, scoped key revocation, expiration support, and request IDs
+- Distributed rate limiting when Upstash Redis is configured (with per-minute and daily limits)
 
 ---
 

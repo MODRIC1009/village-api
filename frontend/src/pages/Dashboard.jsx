@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  BarChart, Bar, LineChart, Line, PieChart, Pie, Cell,
-  XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
+  BarChart, Bar, PieChart, Pie, Cell,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts'
 import api from '../utils/api'
 
@@ -20,7 +20,7 @@ export default function Dashboard() {
     fetchUsers()
   }, [])
 
-  const fetchStats = async () => {
+  async function fetchStats() {
     try {
       const res = await api.get('/api/admin/stats')
       setStats(res.data.data)
@@ -31,7 +31,7 @@ export default function Dashboard() {
     }
   }
 
-  const fetchUsers = async () => {
+  async function fetchUsers() {
     try {
       const res = await api.get('/api/admin/users')
       setUsers(res.data.data)
@@ -44,7 +44,7 @@ export default function Dashboard() {
     try {
       await api.patch(`/api/admin/users/${id}/approve`)
       fetchUsers()
-    } catch (err) {
+    } catch {
       alert('Error approving user')
     }
   }
@@ -53,7 +53,7 @@ export default function Dashboard() {
     try {
       await api.patch(`/api/admin/users/${id}/suspend`)
       fetchUsers()
-    } catch (err) {
+    } catch {
       alert('Error suspending user')
     }
   }
@@ -270,16 +270,10 @@ function DataBrowser() {
 
   // When state changes, load districts and reset
   useEffect(() => {
-    setSelectedDistrict('')
-    setVillages([])
-    setTotal(0)
-    setPage(1)
     if (selectedState) {
       api.get(`/api/admin/states/${selectedState}/districts`).then(res => 
   setDistricts(res.data.data)
 ).catch(() => setDistricts([]))
-    } else {
-      setDistricts([])
     }
   }, [selectedState])
 
@@ -321,7 +315,14 @@ function DataBrowser() {
         <div className="flex gap-4 mb-3">
           <select
             value={selectedState}
-            onChange={e => setSelectedState(e.target.value)}
+            onChange={e => {
+              setSelectedState(e.target.value)
+              setSelectedDistrict('')
+              setDistricts([])
+              setVillages([])
+              setTotal(0)
+              setPage(1)
+            }}
             className="bg-slate-700 border border-slate-600 text-white rounded-lg px-4 py-2 flex-1"
           >
             <option value="">Select State</option>
