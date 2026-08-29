@@ -49,7 +49,7 @@ Businesses building Indian e-commerce platforms, logistics apps, KYC systems, or
 |-------|-----------|----------------|
 | Backend Runtime | Node.js + Express.js | Fast, non-blocking — perfect for API servers |
 | Database | NeonDB (PostgreSQL) | Free serverless Postgres, auto-scales |
-| ORM | Prisma v5 | Type-safe queries, easy migrations |
+| ORM | Prisma v5 | Type-safe queries, easy migrations, single shared client instance across serverless invocations |
 | Frontend | React 18 + Vite | Fast builds, great ecosystem |
 | Styling | Tailwind CSS | Utility-first, rapid development |
 | Charts | Recharts | React-native charting library |
@@ -94,9 +94,7 @@ Country → State → District → SubDistrict → Village
 
 ## 🔌 API Endpoints
 
-The machine-readable API contract is available at [`docs/openapi.yaml`](docs/openapi.yaml). Import it into Postman, Insomnia, or Swagger UI to explore the API.
-
-All public endpoints require both `X-API-Key` and `X-API-Secret` headers. Auth/admin routes use JWT Bearer tokens.
+All public endpoints require an `X-API-Key` header. Auth/admin routes use JWT Bearer tokens.
 
 ### Public Endpoints (API Key Required)
 
@@ -134,7 +132,7 @@ All public endpoints require both `X-API-Key` and `X-API-Secret` headers. Auth/a
 | `PATCH` | `/api/admin/users/:id/approve` | Approve a user |
 | `PATCH` | `/api/admin/users/:id/suspend` | Suspend a user |
 | `PATCH` | `/api/admin/users/:id/plan` | Update subscription plan |
-| `GET` | `/api/admin/villages` | Browse village data with filters |
+| `GET` | `/api/admin/villages` | Browse village data with state/district/name filters and pagination |
 | `GET` | `/api/admin/states` | List states for admin |
 | `GET` | `/api/admin/states/:id/districts` | Get districts by state for admin |
 
@@ -149,6 +147,21 @@ All public endpoints require both `X-API-Key` and `X-API-Secret` headers. Auth/a
     "query": "Mumbai",
     "limit": 20
   }
+}
+```
+
+### Standard Error Format
+
+Every error response includes a machine-readable code and a request ID for tracing:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "INVALID_API_KEY",
+    "message": "Invalid or revoked API key"
+  },
+  "requestId": "7588c3a7-f64f-4d7a-9ecf-8c806061c0d8"
 }
 ```
 
@@ -187,9 +200,10 @@ All public endpoints require both `X-API-Key` and `X-API-Secret` headers. Auth/a
 - **📥 Bulk Data Pipeline** — Python script using pandas that reads 30 Excel files and imports 473,349 village records via SQL batch inserts
 - **🔐 Dual Auth System** — JWT tokens for dashboard sessions + API Key/Secret pairs for programmatic B2B access (same pattern as Stripe/Twilio)
 - **📊 Admin Dashboard** — Real-time analytics, user management with approve/suspend, and village data browser with state/district/name filters and pagination
-- **📈 Usage Analytics** — Per-key request logging and a customer usage-summary endpoint
+- **📈 Request Tracing & Usage Logging** — Every request gets a unique request ID for debugging, and API calls are logged to the `ApiLog` table for usage analytics
 - **🏢 B2B Self-Service Portal** — Clients register, get approved, generate up to 5 API keys, and manage their own keys independently
-- **⚡ Rate Limiting** — Plan-based limits enforced per API key with proper 429 responses and reset headers
+- **⚡ Rate Limiting** — Plan-based limits enforced per API key with proper 429 responses and `X-RateLimit-*` headers
+- **🛡️ Hardened Error Handling** — Centralized validation, standardized error codes, and security headers (CORS allowlist, `X-Content-Type-Options`, etc.) on every response
 - **🎯 Live Demo App** — Standalone contact form showing real-time village autocomplete with auto-fill of full address hierarchy
 - **🚀 Production Deployment** — Three separate Vercel deployments with GitHub CI/CD and environment-based configuration
 
@@ -203,9 +217,15 @@ village-api/
 │ ├── routes/
 │ │ ├── auth.js # Login, register, API key management
 │ │ └── admin.js # Admin-only routes (stats, user mgmt)
-│ └── middleware/
-│ ├── auth.js # JWT + API key verification
-│ └── rateLimit.js # Plan-based rate limiting
+│ ├── middleware/
+│ │ ├── auth.js # JWT + API key verification
+│ │ ├── rateLimit.js # Plan-based rate limiting
+│ │ ├── requestContext.js # Request IDs + security headers
+│ │ └── apiUsage.js # Logs each request to ApiLog
+│ └── lib/
+│ ├── prisma.js # Shared Prisma client instance
+│ ├── errors.js # Standardized error responses
+│ └── validation.js # Reusable input validators
 ├── frontend/ # React admin dashboard + B2B portal
 │ ├── vercel.json # Frontend routing config for Vercel
 │ ├── .env.example # Environment variable template
@@ -213,13 +233,14 @@ village-api/
 │ ├── pages/
 │ │ ├── Login.jsx # Admin login page
 │ │ ├── Dashboard.jsx # Admin dashboard with charts
-│ │ └── UserPortal.jsx# B2B registration + API key UI
+│ │ └── UserPortal.jsx # B2B registration + API key UI
 │ └── utils/
 │ └── api.js # Axios with JWT interceptors
 ├── demo/
 │ └── index.html # Standalone demo contact form
 ├── prisma/
-│ └── schema.prisma # Full database schema (8 tables)
+│ ├── schema.prisma # Full database schema (8 tables)
+│ └── migrations/ # Indexing/hardening migration
 ├── scripts/
 │ └── import_data.py # Python data import pipeline
 ├── vercel.json # Backend Vercel deployment config
@@ -258,11 +279,12 @@ DATABASE_URL=your_neondb_connection_string
 JWT_SECRET=your_jwt_secret_key
 ADMIN_EMAIL=admin@villageapi.com
 ADMIN_PASSWORD=your_admin_password
+ALLOWED_ORIGINS=http://localhost:5173
 ```
 
-**4. Apply database schema and migrations**
+**4. Push the database schema**
 ```bash
-npx prisma migrate deploy
+npx prisma db push
 ```
 
 **5. Import village data (optional — takes ~5 min)**
@@ -290,6 +312,7 @@ npm run dev
 **8. Open the demo**
 ```bash
 # Just open demo/index.html in your browser
+# (add your generated API key to the API_KEY constant first)
 ```
 
 ---
@@ -297,13 +320,14 @@ npm run dev
 ## 🔐 Security
 
 - Passwords hashed with **bcryptjs** (never stored plaintext)
-- API secrets shown only once at creation — stored as bcrypt hash
+- API secrets shown only once at creation — stored as a bcrypt hash
 - JWT tokens expire after **7 days**
 - Role-based access control (public / B2B user / admin)
-- Rate limiting enforced per API key
-- Allowlisted CORS origins and security headers on all responses
-- API key + secret verification, scoped key revocation, expiration support, and request IDs
-- Distributed rate limiting when Upstash Redis is configured (with per-minute and daily limits)
+- Rate limiting enforced per API key, with per-minute burst and daily caps
+- Allowlisted CORS origins (`ALLOWED_ORIGINS`) instead of open CORS
+- Security headers on every response (`X-Content-Type-Options`, `X-Frame-Options`, etc.)
+- Every request gets a unique request ID, returned in error responses for easier debugging
+- Centralized input validation and standardized error codes across all routes
 
 ---
 
@@ -314,17 +338,21 @@ npm run dev
 3. **API security patterns** — JWT for sessions, API Key/Secret pairs for programmatic access — the same model used by Stripe, Twilio, and SendGrid
 4. **Full-stack deployment** — three separate Vercel deployments for backend, frontend, and demo with environment-specific configs
 5. **React architecture** — multi-page SPAs with React Router, protected routes, JWT interceptors, and component state management
-6. **Real-world debugging** — database connection timeouts, PostCSS build failures, Prisma version conflicts, and PowerShell quirks on Windows
-7. **SaaS product thinking** — designing tiered subscription plans, user approval workflows, and self-service portals for B2B clients
+6. **Production hardening** — connection pooling for serverless functions, request tracing, centralized error handling, and input validation
+7. **Real-world debugging** — database connection timeouts, PostCSS build failures, Prisma version conflicts, and PowerShell quirks on Windows
+8. **SaaS product thinking** — designing tiered subscription plans, user approval workflows, and self-service portals for B2B clients
+9. **Evaluating AI-assisted code changes** — reviewed a large automated refactor, kept the genuinely useful parts (connection pooling, validation, request tracing), and discarded incomplete features that referenced missing dependencies and database tables before they reached production
 
 ---
 
 ## 👨‍💻 Author
 
 **Nihal Antony Lopez**
+B.Tech Information Technology — NSUT Delhi (Graduating 2028)
+Internship Capstone Project — Bluestock Fintech, 2026
+
+---
 
 <div align="center">
-
-[🔧 Live API](https://village-api-six.vercel.app) • [📊 Admin Dashboard](https://village-api-6eck.vercel.app) • [🏢 B2B Portal](https://village-api-6eck.vercel.app/portal) • [🎯 Live Demo](https://village-api-m4kl.vercel.app)
 
 </div>
