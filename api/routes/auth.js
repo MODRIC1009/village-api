@@ -188,17 +188,15 @@ router.post('/apikeys', verifyJWT, async (req, res, next) => {
 router.get('/apikeys', verifyJWT, async (req, res, next) => {
   try {
     const keys = await prisma.apiKey.findMany({
-      where: { userId: req.user.id },
-      select: {
-        id: true,
-        name: true,
-        key: true,
-        status: true,
-        createdAt: true,
-        lastUsedAt: true,
-        expiresAt: true
-      }
-    })
+  where: { userId: req.user.id },
+  select: {
+    id: true,
+    name: true,
+    key: true,
+    status: true,
+    createdAt: true
+  }
+})
     res.json({ success: true, data: keys })
   } catch (err) {
     next(err)
