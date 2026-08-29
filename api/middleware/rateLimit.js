@@ -1,56 +1,40 @@
-const { Redis } = require('@upstash/redis')
+const rateLimit = require('express-rate-limit')
 
+// Plan limits
 const PLAN_LIMITS = {
-  Free: { daily: 5000, burst: 100 },
-  Premium: { daily: 50000, burst: 500 },
-  Pro: { daily: 300000, burst: 2000 },
-  Unlimited: { daily: 1000000, burst: 5000 }
+  Free: 5000,
+  Premium: 50000,
+  Pro: 300000,
+  Unlimited: 1000000
 }
 
-const redis = process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-  ? new Redis({ url: process.env.UPSTASH_REDIS_REST_URL, token: process.env.UPSTASH_REDIS_REST_TOKEN })
-  : null
-const memory = new Map()
-
-async function increment(key, windowSeconds) {
-  if (redis) {
-    const count = await redis.incr(key)
-    if (count === 1) await redis.expire(key, windowSeconds)
-    return count
-  }
-  const now = Date.now()
-  const item = memory.get(key)
-  if (!item || item.expiresAt <= now) {
-    memory.set(key, { count: 1, expiresAt: now + windowSeconds * 1000 })
-    return 1
-  }
-  item.count += 1
-  return item.count
-}
-
-function createRateLimiter() {
-  return async (req, res, next) => {
-    const limits = PLAN_LIMITS[req.user?.planType] || PLAN_LIMITS.Free
-    const keyId = req.apiKey.id
-    const day = new Date().toISOString().slice(0, 10)
-    const minute = Math.floor(Date.now() / 60000)
-    try {
-      const [dailyCount, burstCount] = await Promise.all([
-        increment(`village-api:daily:${keyId}:${day}`, 86400),
-        increment(`village-api:burst:${keyId}:${minute}`, 60)
-      ])
-      res.setHeader('X-RateLimit-Limit', limits.daily)
-      res.setHeader('X-RateLimit-Remaining', Math.max(0, limits.daily - dailyCount))
-      if (dailyCount > limits.daily || burstCount > limits.burst) {
-        res.setHeader('Retry-After', burstCount > limits.burst ? '60' : '86400')
-        return res.status(429).json({ success: false, error: { code: 'RATE_LIMITED', message: burstCount > limits.burst ? 'Per-minute rate limit exceeded' : 'Daily rate limit exceeded' }, requestId: req.requestId })
-      }
-      next()
-    } catch (error) {
-      console.error(JSON.stringify({ level: 'error', requestId: req.requestId, message: 'Rate-limit storage unavailable' }))
-      next()
+// Basic rate limiter per API key
+const createRateLimiter = () => {
+  return rateLimit({
+    windowMs: 24 * 60 * 60 * 1000, // 24 hours
+    max: (req) => {
+      const plan = req.user?.planType || 'Free'
+      return PLAN_LIMITS[plan] || 5000
+    },
+    keyGenerator: (req) => {
+      return req.headers['x-api-key'] || req.ip
+    },
+    handler: (req, res) => {
+      res.status(429).json({
+        success: false,
+        error: 'Daily rate limit exceeded',
+        code: 'RATE_LIMITED',
+        meta: {
+          limit: PLAN_LIMITS[req.user?.planType || 'Free'],
+          reset: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+        }
+      })
+    },
+    skip: (req) => {
+      // Skip rate limiting for admin routes
+      return req.path.startsWith('/api/admin')
     }
-  }
+  })
 }
 
 module.exports = { createRateLimiter, PLAN_LIMITS }

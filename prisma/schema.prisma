@@ -16,12 +16,12 @@ model Country {
 }
 
 model State {
-  id        Int      @id @default(autoincrement())
+  id        Int        @id @default(autoincrement())
   name      String
-  code      String   @unique
+  code      String     @unique
   countryId Int
-  createdAt DateTime @default(now())
-  country   Country  @relation(fields: [countryId], references: [id])
+  createdAt DateTime   @default(now())
+  country   Country    @relation(fields: [countryId], references: [id])
   districts District[]
   users     UserStateAccess[]
 }
@@ -34,20 +34,16 @@ model District {
   createdAt    DateTime      @default(now())
   state        State         @relation(fields: [stateId], references: [id])
   subDistricts SubDistrict[]
-
-  @@index([stateId])
 }
 
 model SubDistrict {
-  id         Int       @id @default(autoincrement())
+  id         Int        @id @default(autoincrement())
   name       String
-  code       String    @unique
+  code       String     @unique
   districtId Int
-  createdAt  DateTime  @default(now())
-  district   District  @relation(fields: [districtId], references: [id])
+  createdAt  DateTime   @default(now())
+  district   District   @relation(fields: [districtId], references: [id])
   villages   Village[]
-
-  @@index([districtId])
 }
 
 model Village {
@@ -57,9 +53,6 @@ model Village {
   subDistrictId Int
   createdAt     DateTime    @default(now())
   subDistrict   SubDistrict @relation(fields: [subDistrictId], references: [id])
-
-  @@index([subDistrictId])
-  @@index([name])
 }
 
 model User {
@@ -76,19 +69,15 @@ model User {
 }
 
 model ApiKey {
-  id         Int      @id @default(autoincrement())
-  key        String   @unique
+  id        Int      @id @default(autoincrement())
+  key       String   @unique
   secretHash String
-  name       String
-  userId     Int
-  status     String   @default("Active")
-  createdAt  DateTime @default(now())
-  lastUsedAt DateTime?
-  expiresAt  DateTime?
-  user       User     @relation(fields: [userId], references: [id])
-  apiLogs    ApiLog[]
-
-  @@index([userId, status])
+  name      String
+  userId    Int
+  status    String   @default("Active")
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+  apiLogs   ApiLog[]
 }
 
 model UserStateAccess {
@@ -98,9 +87,6 @@ model UserStateAccess {
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id])
   state     State    @relation(fields: [stateId], references: [id])
-
-  @@unique([userId, stateId])
-  @@index([stateId])
 }
 
 model ApiLog {
@@ -113,7 +99,4 @@ model ApiLog {
   createdAt    DateTime @default(now())
   user         User?    @relation(fields: [userId], references: [id])
   apiKey       ApiKey?  @relation(fields: [apiKeyId], references: [id])
-
-  @@index([apiKeyId, createdAt])
-  @@index([userId, createdAt])
 }
