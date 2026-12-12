@@ -36,7 +36,7 @@ Businesses building Indian e-commerce platforms, logistics apps, KYC systems, or
 
 | Role | Email | Password |
 |------|-------|----------|
-| Admin | admin@villageapi.com | Admin@123 |
+| Admin | admin@villageapi.com | -------- |
 | B2B User | test@testcompany.com | Test@1234 |
 
 > **Tip:** Visit the demo app first — type any village name and watch 473,000+ villages get searched in real-time. That's the most visual proof of what this API does.
